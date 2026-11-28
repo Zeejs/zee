@@ -1,0 +1,75 @@
+{
+  "name": "@zee-js/zee",
+  "version": "0.1.0",
+  "description": "An Elysia-inspired, high-performance TypeScript backend framework for Bun and Node.js.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./bun": {
+      "types": "./dist/adapters/bun.d.ts",
+      "import": "./dist/adapters/bun.js"
+    },
+    "./node": {
+      "types": "./dist/adapters/node.d.ts",
+      "import": "./dist/adapters/node.js"
+    },
+    "./web": {
+      "types": "./dist/adapters/web.d.ts",
+      "import": "./dist/adapters/web.js"
+    },
+    "./schema": {
+      "types": "./dist/validation/t.d.ts",
+      "import": "./dist/validation/t.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "zee",
+    "elysia",
+    "typescript",
+    "bun",
+    "nodejs",
+    "http",
+    "framework",
+    "validation",
+    "standard-schema"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:bun": "bun test test/",
+    "test:node": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "node ../../scripts/build-packages.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zeejs/zee.git",
+    "directory": "packages/zee"
+  },
+  "homepage": "https://github.com/Zeejs/zee#readme",
+  "bugs": {
+    "url": "https://github.com/Zeejs/zee/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

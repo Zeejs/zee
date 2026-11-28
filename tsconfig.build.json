@@ -1,0 +1,15 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/zee/tsconfig.build.json" },
+    { "path": "./packages/auth/tsconfig.build.json" },
+    { "path": "./packages/cli/tsconfig.build.json" },
+    { "path": "./packages/cors/tsconfig.build.json" },
+    { "path": "./packages/db/tsconfig.build.json" },
+    { "path": "./packages/observability/tsconfig.build.json" },
+    { "path": "./packages/openapi/tsconfig.build.json" },
+    { "path": "./packages/security/tsconfig.build.json" },
+    { "path": "./packages/static/tsconfig.build.json" },
+    { "path": "./packages/ws/tsconfig.build.json" }
+  ]
+}

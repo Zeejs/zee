@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.build.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "paths": {
+      "@zee-js/zee": ["../zee/src/index.ts"],
+      "@zee-js/zee/*": ["../zee/src/*"]
+    }
+  },
+  "references": [{ "path": "../zee/tsconfig.build.json" }],
+  "include": ["src/**/*.ts"]
+}

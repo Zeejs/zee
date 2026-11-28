@@ -1,0 +1,23 @@
+{
+  "name": "zee-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:packages": "node scripts/build-packages.mjs",
+    "typecheck:packages": "tsc -p tsconfig.packages.json --noEmit",
+    "test:bun": "bun test packages/*/test/",
+    "test:node": "node --import tsx --test packages/*/test/*.test.ts",
+    "verify:dist": "node scripts/verify-dist.mjs && bun scripts/verify-dist.mjs"
+  },
+  "devDependencies": {
+    "@sinclair/typebox": "^0.34.52",
+    "@types/node": "^22.14.0",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
+  }
+}

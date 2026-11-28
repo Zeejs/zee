@@ -1,0 +1,242 @@
+name: Publish to GitHub Packages & Releases
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run npm publish with --dry-run and skip GitHub Release creation'
+        type: boolean
+        default: false
+      publish_packages:
+        description: 'Publish @zeejs/* packages to GitHub Packages (npm.pkg.github.com)'
+        type: boolean
+        default: true
+      publish_release:
+        description: 'Create GitHub Release with packed .tgz assets'
+        type: boolean
+        default: true
+
+jobs:
+  publish:
+    if: github.repository == 'Zeejs/zee'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js for GitHub Packages
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@zeejs'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify tag matches package versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            const expected = process.env.TAG_VERSION;
+            const pkgs = ['zee','cors','security','auth','observability','openapi','ws','static','db','cli'];
+            for (const dir of pkgs) {
+              const pkg = JSON.parse(fs.readFileSync('packages/' + dir + '/package.json', 'utf8'));
+              if (pkg.version !== expected) {
+                console.error('Version mismatch in packages/' + dir + ': expected ' + expected + ', got ' + pkg.version);
+                process.exit(1);
+              }
+            }
+            console.log('All 10 package versions match tag v' + expected);
+          "
+        env:
+          TAG_VERSION: ${{ github.ref_name }}
+
+      - name: Typecheck, build, verify dist, and test (Node & Bun)
+        run: |
+          npm run typecheck:packages
+          npm run build:packages -- --clean
+          npm run verify:dist
+          npm run test:node
+          npm run test:bun
+
+      - name: Stage @zeejs/* packages for GitHub Packages
+        if: ${{ github.event_name == 'push' || inputs.publish_packages }}
+        run: |
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import fsp from 'node:fs/promises';
+            import path from 'node:path';
+            import { execFileSync } from 'node:child_process';
+
+            const ROOT = process.cwd();
+            const STAGE = '/tmp/gh-pkg-stage';
+            const PKGS = ['zee','cors','security','auth','observability','openapi','ws','static','db','cli'];
+
+            await fsp.rm(STAGE, { recursive: true, force: true });
+            await fsp.mkdir(STAGE, { recursive: true });
+
+            async function rewriteDistFiles(dir) {
+              const entries = await fsp.readdir(dir, { withFileTypes: true });
+              for (const entry of entries) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  await rewriteDistFiles(full);
+                } else if (entry.name.endsWith('.js') || entry.name.endsWith('.d.ts')) {
+                  const raw = await fsp.readFile(full, 'utf8');
+                  const lines = raw.split('\n').map((line) => {
+                    if (/^(?:import\b|export\b|\}\s*from\b)/.test(line)) {
+                      return line.replace(/(\bfrom\s+['\"])@zee-js\/zee(\/[^'\"]+)?(['\"])/g, '\$1@zeejs/zee\$2\$3');
+                    }
+                    return line;
+                  });
+                  await fsp.writeFile(full, lines.join('\n'), 'utf8');
+                }
+              }
+            }
+
+            for (const dir of PKGS) {
+              const srcDir = path.join(ROOT, 'packages', dir);
+              const dstDir = path.join(STAGE, dir);
+              await fsp.mkdir(dstDir, { recursive: true });
+
+              await fsp.cp(path.join(srcDir, 'dist'), path.join(dstDir, 'dist'), { recursive: true });
+              await rewriteDistFiles(path.join(dstDir, 'dist'));
+
+              for (const docFile of ['README.md', 'LICENSE']) {
+                const p = path.join(srcDir, docFile);
+                if (fs.existsSync(p)) {
+                  await fsp.copyFile(p, path.join(dstDir, docFile));
+                }
+              }
+
+              const pkg = JSON.parse(await fsp.readFile(path.join(srcDir, 'package.json'), 'utf8'));
+              pkg.name = '@zeejs/' + dir;
+              if (pkg.peerDependencies && pkg.peerDependencies['@zee-js/zee']) {
+                pkg.peerDependencies['@zeejs/zee'] = pkg.peerDependencies['@zee-js/zee'];
+                delete pkg.peerDependencies['@zee-js/zee'];
+              }
+              if (pkg.scripts && pkg.scripts.prepublishOnly) {
+                delete pkg.scripts.prepublishOnly;
+              }
+              pkg.publishConfig = {
+                registry: 'https://npm.pkg.github.com',
+              };
+              await fsp.writeFile(path.join(dstDir, 'package.json'), JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+            }
+
+            // Smoke test staged @zeejs/* imports in isolated node_modules
+            const smokeDir = '/tmp/gh-pkg-smoke';
+            await fsp.rm(smokeDir, { recursive: true, force: true });
+            await fsp.mkdir(path.join(smokeDir, 'node_modules', '@zeejs'), { recursive: true });
+            for (const dir of PKGS) {
+              const target = path.join(smokeDir, 'node_modules', '@zeejs', dir);
+              await fsp.cp(path.join(STAGE, dir), target, { recursive: true });
+            }
+            const zodPath = path.join(ROOT, 'node_modules', 'zod');
+            if (fs.existsSync(zodPath)) {
+              await fsp.symlink(zodPath, path.join(smokeDir, 'node_modules', 'zod'), 'dir');
+            }
+            const smokeScript = path.join(smokeDir, 'smoke.mjs');
+            await fsp.writeFile(smokeScript, [
+              \"import assert from 'node:assert/strict';\",
+              \"import { Zee } from '@zeejs/zee';\",
+              \"import { cors } from '@zeejs/cors';\",
+              \"import { securityHeaders } from '@zeejs/security';\",
+              \"import { jwt } from '@zeejs/auth';\",
+              \"import { requestId } from '@zeejs/observability';\",
+              \"import { openapi } from '@zeejs/openapi';\",
+              \"import { ws } from '@zeejs/ws';\",
+              \"import { staticPlugin } from '@zeejs/static';\",
+              \"import { sqlitePlugin } from '@zeejs/db';\",
+              \"import { inspectRoutes } from '@zeejs/cli';\",
+              \"const app = new Zee().use(cors()).use(securityHeaders()).use(requestId()).use(jwt({ secret: 'gh-pkg-smoke-secret-32-bytes-key' })).use(openapi()).use(ws('/ws', { message() {} })).use(staticPlugin({ assets: '.' })).use(sqlitePlugin({ filename: ':memory:' })).get('/ok', () => ({ ok: true }));\",
+              \"await app.ready();\",
+              \"const res = await app.fetch(new Request('http://localhost/ok'));\",
+              \"assert.equal(res.status, 200);\",
+              \"assert.ok(inspectRoutes(app).length >= 1);\",
+              \"console.log('Verified staged @zeejs/* packages cleanly.');\"
+            ].join('\n'), 'utf8');
+            execFileSync(process.execPath, [smokeScript], { stdio: 'inherit' });
+          "
+
+      - name: Publish @zeejs/* packages to GitHub Packages
+        if: ${{ github.event_name == 'push' || inputs.publish_packages }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          FLAGS=""
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            FLAGS="--dry-run"
+            echo "Running GitHub Packages publish in DRY-RUN mode..."
+          else
+            echo "Publishing @zeejs/* packages to https://npm.pkg.github.com..."
+          fi
+
+          for pkg in zee cors security auth observability openapi ws static db cli; do
+            PKG_NAME="@zeejs/$pkg"
+            PKG_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/gh-pkg-stage/$pkg/package.json','utf8')).version)")
+
+            if [ "$INPUT_DRY_RUN" != "true" ]; then
+              if EXISTING=$(npm view "${PKG_NAME}@${PKG_VER}" version --registry=https://npm.pkg.github.com 2>/dev/null) && [ "$EXISTING" = "$PKG_VER" ]; then
+                echo "==> Skipping ${PKG_NAME}@${PKG_VER} (already published on GitHub Packages)"
+                continue
+              fi
+            fi
+
+            echo "==> Publishing ${PKG_NAME}@${PKG_VER}"
+            (cd "/tmp/gh-pkg-stage/$pkg" && npm publish --ignore-scripts $FLAGS)
+
+            if [ "$INPUT_DRY_RUN" != "true" ]; then
+              sleep 3
+            fi
+          done
+
+      - name: Pack release tarballs (.tgz)
+        if: ${{ inputs.dry_run != true && (github.event_name == 'push' || inputs.publish_release) }}
+        run: |
+          mkdir -p /tmp/release-tarballs
+          for pkg in zee cors security auth observability openapi ws static db cli; do
+            (cd "packages/$pkg" && npm pack --pack-destination /tmp/release-tarballs)
+          done
+          ls -la /tmp/release-tarballs
+
+      - name: Determine release tag
+        if: ${{ inputs.dry_run != true && (github.event_name == 'push' || inputs.publish_release) }}
+        id: release_tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('packages/zee/package.json','utf8')).version)")
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub Release with package tarballs
+        if: ${{ inputs.dry_run != true && (github.event_name == 'push' || inputs.publish_release) }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: Zee ${{ steps.release_tag.outputs.tag }}
+          generate_release_notes: true
+          files: /tmp/release-tarballs/*.tgz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

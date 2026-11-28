@@ -1,0 +1,151 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run npm publish with --dry-run (test without publishing)'
+        type: boolean
+        default: false
+      dist_tag:
+        description: 'npm dist-tag (e.g. latest, next, beta)'
+        type: string
+        default: 'latest'
+
+jobs:
+  publish:
+    if: github.repository == 'Zeejs/zee'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify tag matches package versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            const expected = process.env.TAG_VERSION;
+            const pkgs = ['zee','cors','security','auth','observability','openapi','ws','static','db','cli'];
+            for (const dir of pkgs) {
+              const pkg = JSON.parse(fs.readFileSync('packages/' + dir + '/package.json', 'utf8'));
+              if (pkg.version !== expected) {
+                console.error('Version mismatch in packages/' + dir + ': expected ' + expected + ', got ' + pkg.version);
+                process.exit(1);
+              }
+            }
+            console.log('All 10 package versions match tag v' + expected);
+          "
+        env:
+          TAG_VERSION: ${{ github.ref_name }}
+
+      - name: Typecheck, build, verify dist, and test (Node & Bun)
+        run: |
+          npm run typecheck:packages
+          npm run build:packages -- --clean
+          npm run verify:dist
+          npm run test:node
+          npm run test:bun
+
+      - name: Publish @zee-js/* packages to npmjs.org in dependency order
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_DIST_TAG: ${{ inputs.dist_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$INPUT_DRY_RUN" != "true" ] && [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "Error: Secret NPM_TOKEN is not configured on Zeejs/zee."
+            echo "Create a Granular Access Token on npmjs.com with Read & Write access to @zee-js and add it as NPM_TOKEN in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          DIST_TAG="${INPUT_DIST_TAG:-latest}"
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION="${REF_NAME#v}"
+            if [[ "$VERSION" == *"-"* ]]; then
+              DIST_TAG="next"
+            else
+              DIST_TAG="latest"
+            fi
+          fi
+
+          FLAGS="--access public --provenance --tag $DIST_TAG"
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+            echo "Running npm publish in DRY-RUN mode (nothing will be uploaded, tag: $DIST_TAG)..."
+          else
+            echo "Publishing all @zee-js/* packages to npmjs.org (tag: $DIST_TAG)..."
+          fi
+
+          for pkg in zee cors security auth observability openapi ws static db cli; do
+            PKG_NAME=$(node -e "console.log(JSON.parse(require('fs').readFileSync('packages/$pkg/package.json','utf8')).name)")
+            PKG_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('packages/$pkg/package.json','utf8')).version)")
+
+            if [ "$INPUT_DRY_RUN" != "true" ]; then
+              if EXISTING=$(npm view "${PKG_NAME}@${PKG_VER}" version --registry=https://registry.npmjs.org 2>/dev/null) && [ "$EXISTING" = "$PKG_VER" ]; then
+                echo "==> Skipping ${PKG_NAME}@${PKG_VER} (already published on npmjs.org)"
+                continue
+              fi
+            fi
+
+            ATTEMPT=1
+            MAX_ATTEMPTS=4
+            BACKOFF=30
+            while true; do
+              echo "==> Publishing ${PKG_NAME}@${PKG_VER} (packages/$pkg) [attempt $ATTEMPT/$MAX_ATTEMPTS]"
+              set +e
+              OUTPUT=$(npm publish --workspace="packages/$pkg" $FLAGS 2>&1)
+              STATUS=$?
+              set -e
+              echo "$OUTPUT"
+
+              if [ $STATUS -eq 0 ]; then
+                break
+              fi
+
+              if echo "$OUTPUT" | grep -qiE "E429|429 Too Many Requests|rate limit"; then
+                if [ $ATTEMPT -lt $MAX_ATTEMPTS ]; then
+                  echo "Rate limited (E429) by npmjs.org. Waiting ${BACKOFF}s before retry..."
+                  sleep $BACKOFF
+                  ATTEMPT=$((ATTEMPT + 1))
+                  BACKOFF=$((BACKOFF * 2))
+                  continue
+                fi
+              fi
+
+              exit $STATUS
+            done
+
+            if [ "$INPUT_DRY_RUN" != "true" ]; then
+              echo "Waiting 12s before next package to avoid npm publish rate limit..."
+              sleep 12
+            fi
+          done
+
+          if [ "$INPUT_DRY_RUN" != "true" ]; then
+            echo "Published successfully! Check: https://www.npmjs.com/org/zee-js"
+          fi
