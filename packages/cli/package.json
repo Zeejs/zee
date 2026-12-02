@@ -1,0 +1,53 @@
+{
+  "name": "@zee-js/cli",
+  "version": "0.2.0",
+  "description": "CLI scaffolding and route inspection tool for the Zee backend framework.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "zee": "dist/index.js",
+    "create-zee": "dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zeejs/zee.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/Zeejs/zee/tree/main/packages/cli#readme",
+  "bugs": {
+    "url": "https://github.com/Zeejs/zee/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "peerDependencies": {
+    "@zee-js/zee": ">=0.2.0",
+    "@zee-js/db": ">=0.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@zee-js/db": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

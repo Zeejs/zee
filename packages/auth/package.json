@@ -1,0 +1,43 @@
+{
+  "name": "@zee-js/auth",
+  "version": "0.2.0",
+  "description": "Web Crypto JWT, session, API key, and RBAC guards for Zee.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zeejs/zee.git",
+    "directory": "packages/auth"
+  },
+  "homepage": "https://github.com/Zeejs/zee/tree/main/packages/auth#readme",
+  "bugs": {
+    "url": "https://github.com/Zeejs/zee/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "peerDependencies": {
+    "@zee-js/zee": ">=0.2.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

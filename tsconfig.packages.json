@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "ESNext.Disposable", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "@zee-js/zee": ["./packages/zee/src/index.ts"],
+      "@zee-js/zee/edge": ["./packages/zee/src/adapters/edge.ts"],
+      "@zee-js/zee/web": ["./packages/zee/src/adapters/web.ts"],
+      "@zee-js/zee/bun": ["./packages/zee/src/adapters/bun.ts"],
+      "@zee-js/zee/node": ["./packages/zee/src/adapters/node.ts"],
+      "@zee-js/zee/testing": ["./packages/zee/src/testing/index.ts"],
+      "@zee-js/zee/schema": ["./packages/zee/src/validation/t.ts"],
+      "@zee-js/zee/*": ["./packages/zee/src/*"],
+      "@zee-js/*": ["./packages/*/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "examples/*/src/**/*.ts"
+  ]
+}

@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: |
+          if [ "${{ github.repository }}" = "Zeejs/zee" ]; then
+            bun install --frozen-lockfile --network-concurrency 8 --verbose
+          else
+            bun install --frozen-lockfile --network-concurrency 8 --verbose || bun install --network-concurrency 8 --verbose
+          fi
+
+      - name: Strict package typecheck
+        run: npm run typecheck:packages
+
+      - name: Build all packages (ESM + .d.ts)
+        run: npm run build:packages
+
+      - name: Verify compiled dist exports (Node.js & Bun)
+        run: npm run verify:dist
+
+      - name: Run Node.js test suite
+        if: matrix.node-version >= 22
+        run: npm run test:node
+
+      - name: Run Bun test suite
+        run: npm run test:bun
+
+      - name: Verify npm package tarballs (dry-run)
+        run: |
+          for dir in packages/*; do
+            npm pack --dry-run --workspace="$dir" || (cd "$dir" && npm pack --dry-run)
+          done
+
+      - name: Audit dependencies
+        run: bun audit
