@@ -145,6 +145,7 @@ function buildPublicPackageJson(sourceRoot) {
 
   const allowedScripts = {};
   for (const key of [
+    'docs:check',
     'build:packages',
     'typecheck:packages',
     'test:bun',

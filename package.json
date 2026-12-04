@@ -7,6 +7,7 @@
     "packages/*"
   ],
   "scripts": {
+    "docs:check": "node scripts/generate-agent-docs.mjs --check",
     "build:packages": "node scripts/build-packages.mjs",
     "typecheck:packages": "tsc -p tsconfig.packages.json --noEmit",
     "test:bun": "bun test packages/*/test/",

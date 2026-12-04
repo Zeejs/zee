@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import esbuild from 'esbuild';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -34,6 +33,7 @@ const PACKAGE_ORDER = [
  * so there is a single canonical source for both React UI and static .md generation.
  */
 async function loadDocsSources() {
+  const { default: esbuild } = await import('esbuild');
   const entryCode = `
     export { DOCUMENTATION_DATA, DOC_CATEGORIES } from './src/docsData.ts';
     export {
@@ -814,10 +814,41 @@ function renderSitemapXml(docs) {
 }
 
 async function main() {
+  const hasWebDocsSource = fs.existsSync(path.join(ROOT, 'src', 'docsData.ts'));
+  const { manifest, subpathExportIndex } = await buildApiManifest();
+
+  if (!hasWebDocsSource) {
+    // Sanitized public monorepo mode (no src/docsData.ts or public/ web bundle)
+    const driftErrors = verifyDocsCodeBlocks([], subpathExportIndex);
+    if (driftErrors.length > 0) {
+      console.error('SKILL.md API drift / hallucination check failed:');
+      for (const err of driftErrors) {
+        console.error(`  - ${err}`);
+      }
+      process.exit(1);
+    }
+
+    const canonicalSkillPath = path.join(ROOT, 'skills', 'zee', 'SKILL.md');
+    const rootSkillPath = path.join(ROOT, 'SKILL.md');
+    if (fs.existsSync(canonicalSkillPath)) {
+      const canonical = await fsp.readFile(canonicalSkillPath, 'utf8');
+      if (!fs.existsSync(rootSkillPath) || (await fsp.readFile(rootSkillPath, 'utf8')) !== canonical) {
+        if (CHECK_MODE) {
+          console.error('SKILL.md is out of sync with skills/zee/SKILL.md.');
+          process.exit(1);
+        }
+        await fsp.writeFile(rootSkillPath, canonical, 'utf8');
+      }
+    }
+
+    console.log(
+      `Public monorepo agent docs check passed: SKILL.md verified against ${subpathExportIndex.size} TypeScript subpaths across ${manifest.packages.length} packages.`
+    );
+    return;
+  }
+
   const { DOCUMENTATION_DATA, DOC_PACKAGE_MAP, estimateTokens, serializeDocToMarkdown } =
     await loadDocsSources();
-
-  const { manifest, subpathExportIndex } = await buildApiManifest();
 
   // Cross-verify doc code imports against real TypeScript AST exports
   const driftErrors = verifyDocsCodeBlocks(DOCUMENTATION_DATA, subpathExportIndex);
