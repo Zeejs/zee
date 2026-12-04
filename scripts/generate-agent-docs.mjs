@@ -654,6 +654,34 @@ function verifyDocsCodeBlocks(docs, subpathExportIndex) {
     }
   }
 
+  // Also verify fenced TS/JS code blocks inside canonical skills/zee/SKILL.md
+  const skillPath = path.join(ROOT, 'skills', 'zee', 'SKILL.md');
+  if (fs.existsSync(skillPath)) {
+    const skillRaw = fs.readFileSync(skillPath, 'utf8');
+    const fenceRe = /```(?:ts|typescript|js|javascript)\n([\s\S]*?)```/g;
+    for (const fence of skillRaw.matchAll(fenceRe)) {
+      const code = fence[1];
+      const importRegex = /import\s+(type\s+)?\{([^}]+)\}\s+from\s+['"](@zee-js\/[^'"]+)['"]/g;
+      for (const m of code.matchAll(importRegex)) {
+        const importPath = m[3];
+        const entry = subpathExportIndex.get(importPath);
+        if (!entry) {
+          errors.push(`skills/zee/SKILL.md: invalid package/subpath import "${importPath}".`);
+          continue;
+        }
+        const allowed = new Set([...entry.values, ...entry.types]);
+        for (const rawSpec of m[2].split(',')) {
+          const cleaned = rawSpec.trim().replace(/^type\s+/, '').trim();
+          if (!cleaned) continue;
+          const origName = cleaned.split(/\s+as\s+/)[0].trim();
+          if (!allowed.has(origName)) {
+            errors.push(`skills/zee/SKILL.md: symbol "${origName}" is not exported by "${importPath}".`);
+          }
+        }
+      }
+    }
+  }
+
   return errors;
 }
 
@@ -708,7 +736,7 @@ function renderAgentRulesMarkdown(manifest, estimateTokens) {
   );
 }
 
-function renderLlmsTxt(docs, docsWithSizes, manifestTokens, rulesTokens, fullTokens) {
+function renderLlmsTxt(docs, docsWithSizes, manifestTokens, rulesTokens, skillTokens, fullTokens) {
   const byCategory = new Map();
   for (const doc of docs) {
     if (!byCategory.has(doc.category)) byCategory.set(doc.category, []);
@@ -722,10 +750,11 @@ function renderLlmsTxt(docs, docsWithSizes, manifestTokens, rulesTokens, fullTok
     '',
     '> Zee is a high-performance, ElysiaJS-inspired TypeScript backend framework with zero core runtime dependencies, 100% dual-runtime parity across Bun and Node.js, first-class Edge platform presets, CSP-safe closure pipelines (no `eval` or `new Function()`), Standard Schema V1 validation, and a zero-codegen end-to-end type-safe RPC client.',
     '',
-    '> Web Fetch Guidance: Every documentation link below points directly to a static Markdown (`.md`) or JSON (`.json`) resource rather than client-side SPA HTML. Fetch `/agent-rules.md` + the single `/docs/<topic>.md` needed for your task to minimize token usage, and verify exact symbols against `/api-manifest.json`.',
+    '> Web Fetch Guidance: Every documentation link below points directly to a static Markdown (`.md`) or JSON (`.json`) resource rather than client-side SPA HTML. Fetch `/SKILL.md` (or `/agent-rules.md`) + the single `/docs/<topic>.md` needed for your task to minimize token usage, and verify exact symbols against `/api-manifest.json`.',
     '',
     '## Agent Discovery & Guardrails (Start Here)',
     '',
+    `- [Zee Agent Skill (/SKILL.md)](/SKILL.md): ~${skillTokens} tokens. Official Agent Skills specification (SKILL.md) with verified subpaths, lifecycle, DB/cache, Edge, and testing patterns.`,
     `- [AI Agent Grounding Rules (/agent-rules.md)](/agent-rules.md): ~${rulesTokens} tokens. Drop-in system instructions and exact package subpath allowlist.`,
     `- [Anti-Hallucination Guide (/docs/anti-hallucination.md)](/docs/anti-hallucination.md): ~${tokenMap.get('anti-hallucination') ?? 900} tokens. Zee vs Elysia/Express trap map, verified imports, and hook contracts.`,
     `- [Machine-Readable API Manifest (/api-manifest.json)](/api-manifest.json): ~${manifestTokens} tokens. Auto-extracted TypeScript exports, signatures, and subpaths across all 14 packages.`,
@@ -759,6 +788,7 @@ function renderSitemapXml(docs) {
   const today = '2026-12-03';
   const urls = [
     { loc: '/', changefreq: 'weekly', priority: '1.0' },
+    { loc: '/SKILL.md', changefreq: 'weekly', priority: '0.9' },
     { loc: '/llms.txt', changefreq: 'weekly', priority: '0.9' },
     { loc: '/llms-full.txt', changefreq: 'weekly', priority: '0.8' },
     { loc: '/agent-rules.md', changefreq: 'weekly', priority: '0.9' },
@@ -811,6 +841,16 @@ async function main() {
   const rulesTokens = estimateTokens(agentRulesMd);
   desiredFiles.set(path.join(PUBLIC_DIR, 'agent-rules.md'), agentRulesMd);
 
+  // 2b. Canonical /skills/zee/SKILL.md -> /SKILL.md & /public/SKILL.md
+  const canonicalSkillPath = path.join(ROOT, 'skills', 'zee', 'SKILL.md');
+  let skillTokens = 0;
+  if (fs.existsSync(canonicalSkillPath)) {
+    const skillMd = await fsp.readFile(canonicalSkillPath, 'utf8');
+    skillTokens = estimateTokens(skillMd);
+    desiredFiles.set(path.join(ROOT, 'SKILL.md'), skillMd);
+    desiredFiles.set(path.join(PUBLIC_DIR, 'SKILL.md'), skillMd);
+  }
+
   // 3. /public/docs/<id>.md
   const docsWithSizes = [];
   for (const doc of DOCUMENTATION_DATA) {
@@ -836,7 +876,7 @@ async function main() {
   const llmsFullHeader = [
     `# Zee Framework v${manifest.version} — Complete Reference Manual (llms-full.txt)`,
     '',
-    '> Token-saving tip: Prefer fetching `/agent-rules.md`, `/api-manifest.json`, and individual `/docs/<id>.md` endpoints listed in `/llms.txt` unless you require multi-package context across the entire framework.',
+    '> Token-saving tip: Prefer fetching `/SKILL.md`, `/agent-rules.md`, `/api-manifest.json`, and individual `/docs/<id>.md` endpoints listed in `/llms.txt` unless you require multi-package context across the entire framework.',
     '',
     agentRulesMd.trim(),
     '',
@@ -849,7 +889,7 @@ async function main() {
   desiredFiles.set(path.join(PUBLIC_DIR, 'llms-full.txt'), llmsFullTxt);
 
   // 5. /public/llms.txt
-  const llmsTxt = renderLlmsTxt(DOCUMENTATION_DATA, docsWithSizes, manifestTokens, rulesTokens, fullTokens);
+  const llmsTxt = renderLlmsTxt(DOCUMENTATION_DATA, docsWithSizes, manifestTokens, rulesTokens, skillTokens, fullTokens);
   desiredFiles.set(path.join(PUBLIC_DIR, 'llms.txt'), llmsTxt);
 
   // 6. /public/sitemap.xml

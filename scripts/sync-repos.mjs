@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const PUBLIC_SYNC_DIRS = ['packages', 'examples', 'docs', 'scripts', '.changeset'];
+const PUBLIC_SYNC_DIRS = ['packages', 'examples', 'docs', 'scripts', '.changeset', 'skills'];
 const PUBLIC_SYNC_FILES = [
   'README.md',
+  'SKILL.md',
   'LICENSE',
   'CHANGELOG.md',
   'CONTRIBUTING.md',

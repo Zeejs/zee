@@ -14,7 +14,7 @@ Built with **ElysiaJS** as its primary API reference — without external server
   <img src="https://img.shields.io/badge/runtimes-Bun%20%7C%20Node.js%20%7C%20Edge-6366f1?style=flat-square" alt="Bun Node Edge" />
 </p>
 
-**[🌐 Website & Interactive Playground](https://zeejs.pages.dev)** · **[📖 Developer Guides](/docs/guides.md)** · **[📦 Packages](#ecosystem-packages)** · **[🤝 Contributing](/CONTRIBUTING.md)**
+**[🌐 Website & Interactive Playground](https://zeejs.pages.dev)** · **[📖 Developer Guides](/docs/guides.md)** · **[🤖 AI Agent SKILL.md](/SKILL.md)** · **[📦 Packages](#ecosystem-packages)** · **[🤝 Contributing](/CONTRIBUTING.md)**
 
 </div>
 
