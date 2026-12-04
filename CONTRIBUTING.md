@@ -28,6 +28,9 @@ npm run test:node
 
 # Smoke-test built dist/ exports in plain ESM without TypeScript loaders
 npm run verify:dist
+
+# Run automated PR code quality & security review checks
+npm run review:pr -- --strict
 ```
 
 ### Benchmarking Hot-Path Changes
@@ -43,7 +46,14 @@ node --import tsx benchmarks/bench-http.ts
 
 ## Pull Request Checklist
 
+Follow [the Pull Request Template](/.github/PULL_REQUEST_TEMPLATE.md) and ensure:
+
 1. Keep `@zee-js/zee` free of runtime dependencies.
 2. Verify that new and existing tests pass on **both** Bun and Node.js.
 3. Preserve type inference under `strict: true` and `noUncheckedIndexedAccess: true`.
-4. Run `npm run build:packages && npm run verify:dist` before submitting.
+4. Pass `npm run review:pr -- --strict`, `npm run typecheck:packages`, and `npm run build:packages && npm run verify:dist` before submitting.
+5. For user-facing changes in `packages/*`, run `npm run changeset` and commit the generated `.changeset/*.md` entry (see [Release & 2-Way Sync Guide](/docs/RELEASE_AND_2WAY_SYNC.md)).
+
+## Community Standards
+
+All contributors are expected to abide by our [Code of Conduct](/CODE_OF_CONDUCT.md) and [Security Policy](/SECURITY.md).

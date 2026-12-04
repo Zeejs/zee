@@ -1,0 +1,40 @@
+name: PR Quality & Security Review
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: 'Scan the entire repository instead of only diffed files'
+        type: boolean
+        default: true
+
+jobs:
+  pr-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Run PR quality & security audit
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+          RUN_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.all || false }}
+        run: |
+          if [ "$RUN_ALL" = "true" ]; then
+            node scripts/pr-review.mjs --all --strict --markdown
+          else
+            node scripts/pr-review.mjs --base "$BASE_REF" --strict --markdown
+          fi

@@ -45,6 +45,9 @@ jobs:
       - name: Verify compiled dist exports (Node.js & Bun)
         run: npm run verify:dist
 
+      - name: Verify AI-agent documentation & API manifest sync
+        run: npm run docs:check
+
       - name: Run Node.js test suite
         if: matrix.node-version >= 22
         run: npm run test:node

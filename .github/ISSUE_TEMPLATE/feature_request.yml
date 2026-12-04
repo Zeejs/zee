@@ -1,0 +1,32 @@
+name: Feature Request
+description: Propose an enhancement or new capability for Zee.
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Zee uses **ElysiaJS** as its primary API design reference. Please explain how your proposal fits Zee's compositional plugin and dual-runtime architecture.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or Behavior
+      description: Show how you envision using this feature in Zee.
+      render: ts
+    validations:
+      required: true
+  - type: checkboxes
+    id: compatibility
+    attributes:
+      label: Target Runtimes
+      options:
+        - label: Bun
+        - label: Node.js
+        - label: Edge (Cloudflare Workers / Deno / Lambda / Vercel)

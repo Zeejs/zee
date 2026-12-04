@@ -1,0 +1,84 @@
+name: Sync Public PRs to Private Repository
+
+on:
+  pull_request_review:
+    types: [submitted]
+  pull_request_target:
+    types: [closed]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Specific public PR number to mirror into private repo (leave empty for main)'
+        type: string
+        default: ''
+      auto_merge:
+        description: 'Auto-merge the created private sync PR if already merged publicly'
+        type: boolean
+        default: false
+
+jobs:
+  sync_approved_pr:
+    if: >-
+      github.repository == 'Zeejs/zee' &&
+      (
+        (github.event_name == 'pull_request_review' &&
+         github.event.review.state == 'approved' &&
+         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)) ||
+        (github.event_name == 'pull_request_target' &&
+         github.event.pull_request.merged == true) ||
+        (github.event_name == 'push' &&
+         !contains(github.event.head_commit.message, '[skip sync]')) ||
+        github.event_name == 'workflow_dispatch'
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      # Always check out trusted base main (never untrusted fork PR code)
+      - name: Checkout trusted base scripts
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Sync approved/merged public PR or main into Private Repo
+        env:
+          PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
+          PRIVATE_REPO_SLUG: ${{ secrets.PRIVATE_REPO_SLUG }}
+          SYNC_AUTO_MERGE: ${{ vars.SYNC_AUTO_MERGE || 'false' }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUM: ${{ github.event.pull_request.number || inputs.pr_number || '' }}
+          PR_MERGED: ${{ github.event.pull_request.merged || (github.event_name == 'push' && 'true') || 'false' }}
+          DISPATCH_AUTO_MERGE: ${{ inputs.auto_merge || false }}
+        run: |
+          if [ -z "$PRIVATE_REPO_PAT" ] || [ -z "$PRIVATE_REPO_SLUG" ]; then
+            echo "Skipping 2-way sync: configure PRIVATE_REPO_PAT and PRIVATE_REPO_SLUG secrets on Zeejs/zee."
+            exit 0
+          fi
+
+          ARGS=(to-private --public-repo "$GITHUB_REPOSITORY" --private-repo "$PRIVATE_REPO_SLUG")
+          if [ -n "$PR_NUM" ]; then
+            ARGS+=(--pr "$PR_NUM")
+          fi
+          if [ "$PR_MERGED" = "true" ]; then
+            ARGS+=(--merged)
+          fi
+          if [ "$SYNC_AUTO_MERGE" = "true" ] || [ "$DISPATCH_AUTO_MERGE" = "true" ]; then
+            ARGS+=(--auto-merge)
+          fi
+
+          node scripts/sync-repos.mjs "${ARGS[@]}"

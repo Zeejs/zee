@@ -4,6 +4,22 @@ Notable changes to **Zee** are recorded in this file following [Semantic Version
 
 ## [Unreleased]
 
+### Added
+
+- **Production Database & Edge/ORM Layer (`@zee-js/db`)**:
+  - Added `postgresPlugin`, `createPostgresClient`, `createReadReplicaClient` (round-robin read routing with automatic primary fallback), and `createPostgresMigrationRunner` (`pg_advisory_xact_lock`) supporting `pg.Pool`, `postgres.js`, and `Bun.sql` with transient-error retries and nested `SAVEPOINT` transactions.
+  - Added Cloudflare `d1Plugin` / `createD1Client`, `drizzlePlugin`, and `kyselyPlugin` lifecycle integrations.
+- **Production Multi-Tier Cache (`@zee-js/db`)**:
+  - Upgraded `MemoryCacheStore` with true LRU eviction, hit/miss/eviction metrics, tag indexing, and glob deletion.
+  - Added single-flight stampede protection, Stale-While-Revalidate (`staleTtlMs`), Redis circuit breaker/fail-open adapter (`createRedisCacheAdapter`), Cloudflare `createKvCacheAdapter`, L1+L2 `createTieredCacheStore`, and HTTP `cacheResponsePlugin` (`ETag` `304`, `X-Cache`, `Cache-Control`).
+- **Open-Source Governance & Automated PR Quality/Security Review**:
+  - Added `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/*`, and `.github/dependabot.yml`.
+  - Added `scripts/pr-review.mjs` (`npm run review:pr`) and `.github/workflows/pr-review.yml` for automated PR code quality, security, and Zee invariant checks.
+- **Changesets Release Management & Bidirectional 2-Way Sync**:
+  - Configured `@changesets/cli` (`.changeset/config.json`) in fixed lockstep mode across all 14 `@zee-js/*` packages, integrated with `scripts/release.mjs --sync-peers` and `.github/workflows/release-changeset.yml`.
+  - Added `scripts/sync-repos.mjs` (`to-public` / `to-private`), `.github/workflows/sync-to-private.yml`, and updated `.github/workflows/sync-public.yml` so approved/merged public PRs create protected Sync PRs in the private repository without overwriting private website files.
+  - Added AI-agent native static Markdown endpoints (`/docs/*.md`, `/agent-rules.md`, `/api-manifest.json`, `/llms.txt`) verified against TypeScript AST exports (`npm run docs:check`).
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

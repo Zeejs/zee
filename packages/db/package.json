@@ -1,7 +1,7 @@
 {
   "name": "@zee-js/db",
   "version": "0.2.0",
-  "description": "Dual-runtime database, ORM adapter, SQLite, and cache plugins for Zee.",
+  "description": "Production database (PostgreSQL, read replicas, SQLite, Cloudflare D1, Drizzle/Kysely) and multi-tier LRU/Redis/KV cache plugins for Zee.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
@@ -11,6 +11,22 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "import": "./dist/postgres.js"
+    },
+    "./cache": {
+      "types": "./dist/cache.d.ts",
+      "import": "./dist/cache.js"
+    },
+    "./edge-orm": {
+      "types": "./dist/edge-orm.d.ts",
+      "import": "./dist/edge-orm.js"
+    },
+    "./migrations": {
+      "types": "./dist/migrations.d.ts",
+      "import": "./dist/migrations.js"
     }
   },
   "files": [

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/Zeejs/zee/security/advisories/new
+    about: Privately report security vulnerabilities without exposing them publicly.
+  - name: Documentation & Guides
+    url: https://zeejs.pages.dev
+    about: Read guides, API docs, and test routes in the interactive playground.
+  - name: Support & Questions
+    url: https://github.com/Zeejs/zee/discussions
+    about: Ask general questions or discuss architecture and migration tips.

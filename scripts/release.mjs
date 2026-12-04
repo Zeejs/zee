@@ -139,16 +139,97 @@ async function bumpVersion(newVersion) {
   console.log(`Bumped ${RELEASE_PACKAGES.length} packages and internal peerDependencies to ${newVersion}.`);
 }
 
+async function syncPeersAndRootChangelog() {
+  const corePkg = await readJson(path.join(PACKAGES_DIR, 'zee', 'package.json'));
+  const targetVersion = corePkg.version;
+  if (!SEMVER_RE.test(targetVersion ?? '')) {
+    console.error(`Invalid core @zee-js/zee version: "${targetVersion}"`);
+    process.exit(1);
+  }
+
+  let updatedPeers = 0;
+  for (const pkg of RELEASE_PACKAGES) {
+    const pkgJsonPath = path.join(PACKAGES_DIR, pkg, 'package.json');
+    const data = await readJson(pkgJsonPath);
+    let dirty = false;
+
+    if (data.version !== targetVersion) {
+      data.version = targetVersion;
+      dirty = true;
+    }
+
+    if (data.peerDependencies) {
+      for (const dep of Object.keys(data.peerDependencies)) {
+        if (dep.startsWith('@zee-js/') && data.peerDependencies[dep] !== `>=${targetVersion}`) {
+          data.peerDependencies[dep] = `>=${targetVersion}`;
+          dirty = true;
+          updatedPeers++;
+        }
+      }
+    }
+
+    if (dirty) {
+      await writeJson(pkgJsonPath, data);
+    }
+  }
+
+  // Ensure root CHANGELOG.md has a dated heading for targetVersion if missing
+  const changelogPath = path.join(ROOT, 'CHANGELOG.md');
+  if (fs.existsSync(changelogPath)) {
+    const changelog = await fsp.readFile(changelogPath, 'utf8');
+    const escaped = targetVersion.replace(/\./g, '\\.');
+    const headingRe = new RegExp(`^## \\[${escaped}\\] - \\d{4}-\\d{2}-\\d{2}`, 'm');
+    if (!headingRe.test(changelog)) {
+      const today = new Date().toISOString().slice(0, 10);
+      const pkgSummaries = [];
+      for (const pkg of RELEASE_PACKAGES) {
+        const pkgChangelogPath = path.join(PACKAGES_DIR, pkg, 'CHANGELOG.md');
+        if (!fs.existsSync(pkgChangelogPath)) continue;
+        const pkgChangelog = await fsp.readFile(pkgChangelogPath, 'utf8');
+        const sectionRe = new RegExp(`^## ${escaped}\\n([\\s\\S]*?)(?=\\n## |$)`, 'm');
+        const match = pkgChangelog.match(sectionRe);
+        if (match && match[1].trim()) {
+          pkgSummaries.push(`- **\`@zee-js/${pkg}\`**: ${match[1].trim().replace(/\n+/g, ' ')}`);
+        }
+      }
+
+      const releaseBody =
+        pkgSummaries.length > 0
+          ? pkgSummaries.join('\n')
+          : '- Synchronized monorepo release across all 14 `@zee-js/*` packages.';
+      const insertion = `## [Unreleased]\n\n## [${targetVersion}] - ${today}\n\n### Changed\n\n${releaseBody}\n`;
+
+      if (changelog.includes('## [Unreleased]')) {
+        await fsp.writeFile(
+          changelogPath,
+          changelog.replace(/^## \[Unreleased\]\s*/m, `${insertion}\n`),
+          'utf8'
+        );
+      } else {
+        await fsp.writeFile(changelogPath, `${changelog.trimEnd()}\n\n${insertion}`, 'utf8');
+      }
+    }
+  }
+
+  console.log(
+    `Synchronized ${RELEASE_PACKAGES.length} packages and ${updatedPeers} internal peerDependency ranges to v${targetVersion}.`
+  );
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--check')) {
     await checkReleaseConsistency();
     return;
   }
+  if (args.includes('--sync-peers')) {
+    await syncPeersAndRootChangelog();
+    return;
+  }
 
   const versionArg = args.find((a) => !a.startsWith('-'));
   if (!versionArg) {
-    console.error('Usage: node scripts/release.mjs <version> | --check');
+    console.error('Usage: node scripts/release.mjs <version> | --check | --sync-peers');
     process.exit(1);
   }
   await bumpVersion(versionArg);

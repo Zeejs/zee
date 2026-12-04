@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a reproducible bug in @zee-js/* packages across Bun, Node.js, or Edge runtimes.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in Zee. Please do **not** report security vulnerabilities here—use our [Security Policy](https://github.com/Zeejs/zee/blob/main/SECURITY.md) instead.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      multiple: true
+      options:
+        - "@zee-js/zee"
+        - "@zee-js/client"
+        - "@zee-js/db"
+        - "@zee-js/auth"
+        - "@zee-js/security"
+        - "@zee-js/cors"
+        - "@zee-js/openapi"
+        - "@zee-js/ws"
+        - "@zee-js/observability"
+        - "@zee-js/static"
+        - "@zee-js/upload"
+        - "@zee-js/compression"
+        - "@zee-js/cron"
+        - "@zee-js/cli"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Runtime & Package Version
+      placeholder: "e.g. @zee-js/zee@0.2.0, Node v22.23.5 / Bun 1.4.4"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal Reproduction
+      description: Paste a minimal snippet or repository link that reproduces the issue.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Output / Stack Trace
+      render: shell
