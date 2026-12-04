@@ -66,7 +66,7 @@ jobs:
           DISPATCH_AUTO_MERGE: ${{ inputs.auto_merge || false }}
         run: |
           if [ -z "$PRIVATE_REPO_PAT" ] || [ -z "$PRIVATE_REPO_SLUG" ]; then
-            echo "Skipping 2-way sync: configure PRIVATE_REPO_PAT and PRIVATE_REPO_SLUG secrets on Zeejs/zee."
+            echo "::warning::Skipping 2-way sync: configure PRIVATE_REPO_PAT and PRIVATE_REPO_SLUG secrets on Zeejs/zee."
             exit 0
           fi
 

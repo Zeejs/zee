@@ -32,10 +32,10 @@ Buat **Fine-grained PAT** (atau dua token terpisah agar hak akses minimal):
    - Repository access: pilih hanya **`Zeejs/zee`** (publik).
    - Permissions: `Contents: Read & Write`, `Workflows: Read & Write`.
 2. **`PRIVATE_REPO_PAT`** (disimpan di **Repo Publik `Zeejs/zee`** → *Settings → Secrets and variables → Actions*):
-   - Repository access: pilih hanya **repo privat Anda**.
-   - Permissions: `Contents: Read & Write`, `Pull requests: Read & Write`, `Metadata: Read`.
+   - Repository access: pilih hanya **repo privat Anda** (mis. `zeejs/zeejs`).
+   - Permissions: `Contents: Read & Write`, `Pull requests: Read & Write`, `Workflows: Read & Write`, `Metadata: Read`.
 3. **`PRIVATE_REPO_SLUG`** (disimpan di **Repo Publik `Zeejs/zee`** → *Secrets*):
-   - Nilai: `owner-anda/nama-repo-privat` (contoh: `Zeejs/zee-internal`).
+   - Nilai: `owner-anda/nama-repo-privat` (mis. `zeejs/zeejs`).
 4. *(Opsional)* **`RELEASE_TAG_PAT`** di **Repo Publik `Zeejs/zee`**:
    - Jika ingin tag `vX.Y.Z` yang dibuat otomatis oleh bot langsung memicu workflow `publish-npm.yml` & `publish-github.yml` tanpa perlu manual dispatch (karena GitHub memblokir trigger berantai dari `GITHUB_TOKEN` bawaan).
 5. *(Opsional)* Repository Variable **`SYNC_AUTO_MERGE`** di **Repo Publik `Zeejs/zee`**:
