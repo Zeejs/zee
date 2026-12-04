@@ -5,8 +5,19 @@
     "outDir": "dist",
     "paths": {
       "@zee-js/zee": ["../zee/src/index.ts"],
+      "@zee-js/zee/edge": ["../zee/src/adapters/edge.ts"],
+      "@zee-js/zee/web": ["../zee/src/adapters/web.ts"],
+      "@zee-js/zee/bun": ["../zee/src/adapters/bun.ts"],
+      "@zee-js/zee/node": ["../zee/src/adapters/node.ts"],
+      "@zee-js/zee/testing": ["../zee/src/testing/index.ts"],
+      "@zee-js/zee/schema": ["../zee/src/validation/t.ts"],
       "@zee-js/zee/*": ["../zee/src/*"],
-      "@zee-js/db": ["../db/src/index.ts"]
+      "@zee-js/db": ["../db/src/index.ts"],
+      "@zee-js/db/postgres": ["../db/src/postgres.ts"],
+      "@zee-js/db/cache": ["../db/src/cache.ts"],
+      "@zee-js/db/edge-orm": ["../db/src/edge-orm.ts"],
+      "@zee-js/db/migrations": ["../db/src/migrations.ts"],
+      "@zee-js/db/*": ["../db/src/*"]
     }
   },
   "references": [

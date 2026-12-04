@@ -50,8 +50,13 @@ function rewriteDtsRelativeTsImports(content) {
 }
 
 async function main() {
-  const clean = process.argv.includes('--clean');
-  if (clean) {
+  const cleanArg = process.argv.includes('--clean');
+  const zeeDtsExists = fs.existsSync(path.join(PACKAGES_DIR, 'zee', 'dist', 'index.d.ts'));
+  const hasPartialDist =
+    !zeeDtsExists &&
+    PACKAGE_NAMES.some((pkg) => fs.existsSync(path.join(PACKAGES_DIR, pkg, 'dist')));
+
+  if (cleanArg || hasPartialDist) {
     for (const pkg of PACKAGE_NAMES) {
       await fsp.rm(path.join(PACKAGES_DIR, pkg, 'dist'), {
         recursive: true,

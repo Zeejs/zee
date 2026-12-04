@@ -20,6 +20,11 @@
       "@zee-js/zee/testing": ["./packages/zee/src/testing/index.ts"],
       "@zee-js/zee/schema": ["./packages/zee/src/validation/t.ts"],
       "@zee-js/zee/*": ["./packages/zee/src/*"],
+      "@zee-js/db/postgres": ["./packages/db/src/postgres.ts"],
+      "@zee-js/db/cache": ["./packages/db/src/cache.ts"],
+      "@zee-js/db/edge-orm": ["./packages/db/src/edge-orm.ts"],
+      "@zee-js/db/migrations": ["./packages/db/src/migrations.ts"],
+      "@zee-js/db/*": ["./packages/db/src/*"],
       "@zee-js/*": ["./packages/*/src/index.ts"]
     }
   },

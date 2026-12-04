@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v6
 
       - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v6
@@ -39,8 +39,12 @@ jobs:
       - name: Strict package typecheck
         run: npm run typecheck:packages
 
+      - name: Full workspace lint check (private monorepo)
+        if: hashFiles('vite.config.ts') != ''
+        run: npm run lint
+
       - name: Build all packages (ESM + .d.ts)
-        run: npm run build:packages
+        run: npm run build:packages -- --clean
 
       - name: Verify compiled dist exports (Node.js & Bun)
         run: npm run verify:dist
