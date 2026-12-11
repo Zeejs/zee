@@ -35,7 +35,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -199,7 +199,7 @@ jobs:
 
       - name: Setup Node.js for GitHub Packages
         if: ${{ github.event_name == 'push' || inputs.publish_packages }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: 'https://npm.pkg.github.com'
